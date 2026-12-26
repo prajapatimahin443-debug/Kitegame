@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>પેચ! પતંગ યુદ્ધ</title>
+<meta name="claude:search" content="A Gujarati kite-fighting browser game. Steer your kite, cross rival strings and pull to cut them while keeping your own string from snapping. Bright sky-and-rooftop arcade game.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhai+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#2f8fd8}
+body{font-family:'Baloo Bhai 2',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#m{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#12335acc;color:#fff}
+h1{font-size:clamp(3rem,14vw,6rem);margin:0;color:#ffd23f;line-height:1.2}
+p{max-width:30em;margin:8px 0;font-size:1.1rem}
+button{font:800 1.4rem 'Baloo Bhai 2',sans-serif;margin-top:16px;padding:8px 36px;border:0;border-radius:40px;background:#e8336d;color:#fff;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="m">
+<h1 id="t">પેચ!</h1>
+<p id="d">આંગળી કે માઉસથી પતંગ ફેરવો. દબાવી રાખો તો <b>ખેંચ</b>, છોડો તો <b>ઢીલ</b>.<br>બીજાની દોરી સાથે પેચ લડાવો અને ખેંચીને કાપો. દોરી લાલ થાય ત્યારે ઢીલ આપો! પક્ષીઓને બચાવો.<br><small>કીબોર્ડ: ← → અને Space</small></p>
+<button id="b">રમત શરૂ કરો</button>
+</div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),$=id=>document.getElementById(id);
+let W,H,run=false,hold=false,tx,me,rv=[],birds=[],fx=[],score,lives,heat,safe,time,best=0,keys={},AC;
+try{best=+localStorage.getItem('pech')||0}catch(e){}
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function beep(f,l){if(!AC)return;const o=AC.createOscillator(),v=AC.createGain();o.type='triangle';o.frequency.value=f;v.gain.value=.12;v.gain.exponentialRampToValueAtTime(.001,AC.currentTime+l);o.connect(v).connect(AC.destination);o.start();o.stop(AC.currentTime+l)}
+const cols=['#ffd23f','#3fbf7f','#8e44ad','#ff7a2f','#ffffff'];
+function rival(){const l=Math.random()<.5;return{x:l?-30:W+30,y:H*(.15+Math.random()*.35),to:W*(.1+Math.random()*.8),ax:W*Math.random(),hp:100,col:cols[Math.random()*5|0],p:Math.random()*9}}
+function start(){try{AC=AC||new AudioContext()}catch(e){}score=0;lives=3;heat=0;safe=2;time=0;me={x:W/2,y:H*.5};tx=W/2;rv=[rival()];birds=[];fx=[];hold=false;run=true;$('m').style.display='none'}
+$('b').onclick=start;
+c.onpointerdown=e=>{hold=true;tx=e.clientX};
+c.onpointermove=e=>tx=e.clientX;
+onpointerup=onpointercancel=()=>hold=false;
+onkeydown=e=>{keys[e.key]=1;if(e.key===' '&&run){hold=true;e.preventDefault()}};
+onkeyup=e=>{keys[e.key]=0;if(e.key===' ')hold=false};
+function cross(a,b,p,q){const s=(u,v,w)=>(v.x-u.x)*(w.y-u.y)-(v.y-u.y)*(w.x-u.x);if(s(a,b,p)*s(a,b,q)>=0||s(p,q,a)*s(p,q,b)>=0)return null;const t=s(p,q,a)/(s(p,q,a)-s(p,q,b));return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}}
+function burst(x,y,col){for(let i=0;i<24;i++)fx.push({x,y,vx:(Math.random()-.5)*260,vy:(Math.random()-.7)*260,l:1,col})}
+function hurt(){lives--;heat=0;safe=2;burst(me.x,me.y,'#e8336d');beep(110,.5);me.y=H*.55;if(lives<=0){run=false;if(score>best){best=score;try{localStorage.setItem('pech',best)}catch(e){}}$('t').textContent='કપાઈ ગઈ!';$('d').textContent='તમે '+score+' પતંગ કાપ્યા. સૌથી વધુ: '+best;$('b').textContent='ફરી રમો';$('m').style.display='flex'}}
+function update(dt){
+time+=dt;safe-=dt;
+if(keys.ArrowLeft)tx-=420*dt;if(keys.ArrowRight)tx+=420*dt;tx=Math.max(20,Math.min(W-20,tx));
+me.x+=(tx-me.x)*Math.min(1,dt*5);
+me.y=Math.max(70,Math.min(H*.72,me.y+(hold?-90:70)*dt));
+if(rv.length<Math.min(4,1+(score/3|0)))rv.push(rival());
+let fight=false;
+for(const r of rv){
+r.p+=dt;r.x+=(r.to-r.x)*dt*.7;r.y+=Math.sin(r.p*1.7)*30*dt;
+if(Math.abs(r.to-r.x)<25)r.to=W*(.1+Math.random()*.8);
+r.hit=cross({x:W/2,y:H},me,{x:r.ax,y:H},r);
+if(r.hit&&safe<=0){fight=true;if(hold){r.hp-=55*dt;heat+=(38+Math.min(25,score*2))*dt;if(Math.random()<.4)fx.push({x:r.hit.x,y:r.hit.y,vx:(Math.random()-.5)*200,vy:Math.random()*150,l:.4,col:'#fff3b0'})}else heat+=6*dt}
+if(r.hp<=0){score++;burst(r.x,r.y,r.col);beep(660,.15);setTimeout(()=>beep(990,.3),120);fx.push({x:r.x,y:r.y,vx:0,vy:-40,l:1.5,txt:'કાઈપો છે!'})}}
+rv=rv.filter(r=>r.hp>0);
+if(!fight||!hold)heat=Math.max(0,heat-45*dt);
+if(Math.random()<dt*(.15+Math.min(.5,time/150))){const d=Math.random()<.5?1:-1;birds.push({x:d>0?-20:W+20,y:80+Math.random()*H*.5,v:d*(90+Math.random()*90)})}
+for(const b of birds){b.x+=b.v*dt;if(safe<=0&&run&&Math.hypot(b.x-me.x,b.y-me.y)<30){b.x=-999;hurt()}}
+birds=birds.filter(b=>b.x>-40&&b.x<W+40);
+if(heat>=100&&run)hurt();
+}
+function kite(x,y,col,s,a){g.save();g.translate(x,y);g.rotate(a);g.fillStyle=col;g.beginPath();g.moveTo(0,-s);g.lineTo(s,0);g.lineTo(0,s);g.lineTo(-s,0);g.fill();g.beginPath();g.moveTo(0,s*.7);g.lineTo(s*.4,s*1.4);g.lineTo(-s*.4,s*1.4);g.fill();g.strokeStyle='#402a1c';g.lineWidth=2;g.beginPath();g.moveTo(0,-s);g.lineTo(0,s);g.moveTo(-s,0);g.quadraticCurveTo(0,-s*1.1,s,0);g.stroke();g.restore()}
+function line(a,x,y,col,w){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(a,H);g.lineTo(x,y);g.stroke()}
+function text(s,x,y,n,al){g.font="800 "+n+"px 'Baloo Bhai 2',sans-serif";g.textAlign=al;g.lineWidth=4;g.strokeStyle='#12335a';g.strokeText(s,x,y);g.fillStyle='#fff';g.fillText(s,x,y)}
+function draw(dt){
+const k=g.createLinearGradient(0,0,0,H);k.addColorStop(0,'#2f8fd8');k.addColorStop(1,'#ffd9a0');g.fillStyle=k;g.fillRect(0,0,W,H);
+for(let i=0,x=0;x<W;i++,x+=70){const h=40+(i*37%60);g.fillStyle=['#c8553d','#e09f3e','#4a7c74','#a34a6b'][i%4];g.fillRect(x,H-h,66,h);g.fillStyle='#402a1c';g.fillRect(x+24,H-h+14,16,20)}
+if(me){
+for(const r of rv){line(r.ax,r.x,r.y,'#ffffffaa',1.5);kite(r.x,r.y,r.col,24,Math.sin(r.p*2)*.25);g.fillStyle='#12335a';g.fillRect(r.x-22,r.y-40,44,6);g.fillStyle='#ffd23f';g.fillRect(r.x-22,r.y-40,44*Math.max(0,r.hp)/100,6);if(r.hit){g.fillStyle='#fff';g.beginPath();g.arc(r.hit.x,r.hit.y,7+Math.random()*4,0,7);g.fill()}}
+line(W/2,me.x,me.y,'rgb(255,'+(255-heat*2.4|0)+','+(120-heat|0)+')',3);
+g.globalAlpha=safe>0?.5:1;kite(me.x,me.y,'#e8336d',30,(tx-me.x)*.004);g.globalAlpha=1;
+for(const b of birds){const f=Math.sin(time*12+b.y)*9;g.strokeStyle='#222';g.lineWidth=4;g.beginPath();g.moveTo(b.x-14,b.y-f);g.lineTo(b.x,b.y);g.lineTo(b.x+14,b.y-f);g.stroke()}
+for(const p of fx){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.txt)text(p.txt,p.x,p.y,30,'center');else{g.fillStyle=p.col;g.fillRect(p.x,p.y,5,5)}}
+fx=fx.filter(p=>p.l>0);
+text('કાપ્યા: '+score,14,34,24,'left');text('ફીરકી: '+lives,W-14,34,24,'right');
+g.fillStyle='#12335a';g.fillRect(W*.25,48,W*.5,12);g.fillStyle=heat>70?'#e8336d':'#ffd23f';g.fillRect(W*.25,48,W*.5*Math.min(100,heat)/100,12);
+text(heat>70?'ઢીલ આપો!':'દોરીનું જોર',W/2,82,16,'center')}
+}
+let last=0;
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;if(run)update(dt);draw(dt);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
